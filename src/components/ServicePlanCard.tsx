@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { ManagementPlan } from '../lib/types';
-import { IconUserCheck, IconFileCheck, IconTools, IconHelpCircle, IconTag } from '@tabler/icons-react';
+import { IconUserCheck, IconFileCheck, IconTools, IconHelpCircle, IconTag, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 const hasSpecialOffer = false;
 const REGULAR_MANAGEMENT_PLAN_PRICE = 1000;
 
@@ -13,6 +14,7 @@ interface ServicePlanCardProps {
     disabled?: boolean;
     className?: string;
     onSelect?: () => void;
+    compact?: boolean;
 }
 
 const getPlanIcon = (name: string, index: number) => {
@@ -57,16 +59,24 @@ const getPlanContent = (description: string | null) => {
     };
 };
 
-function ServicePlanCard({ plan, showIcon = true, selected = false, disabled = false, className = '', onSelect }: ServicePlanCardProps) {
+function ServicePlanCard({ plan, showIcon = true, selected = false, disabled = false, className = '', onSelect, compact = false }: ServicePlanCardProps) {
+    const [expanded, setExpanded] = useState(false);
     const { subtitle, features: rawFeatures, buttonText } = getPlanContent(plan.description);
     const postPrice = Number(plan.post_price) || 0;
     const configuredFreeButton = /^processing\s*fee\s*[-:–—:·]\s*free$/i.test(buttonText);
     const hasStrikePrice = Number((plan as any).strike_price) > 0;
+    const collapsedFeatureCount = 3;
+    const isCostFeature = (feature: string) => feature.split(':', 1)[0].trim().toLowerCase().includes('cost');
+    const collapsibleFeatureCount = rawFeatures.filter(feature => !isCostFeature(feature)).length;
+    const hasMoreFeatures = compact && collapsibleFeatureCount > collapsedFeatureCount;
+    const visibleFeatures = hasMoreFeatures && !expanded
+        ? rawFeatures.filter((feature, index) => index < collapsedFeatureCount || isCostFeature(feature))
+        : rawFeatures;
 
     return (
         <div
             onClick={!disabled ? onSelect : undefined}
-            className={`relative flex flex-col h-full min-h-[500px] rounded-2xl border transition-all duration-500 hover:-translate-y-1.5 group overflow-hidden
+            className={`relative flex flex-col h-full ${compact ? 'min-h-0' : 'min-h-[500px]'} rounded-2xl border transition-all duration-500 hover:-translate-y-1.5 group overflow-hidden
                             ${selected
                                 ? 'border-[#2C4964] bg-[#2C4964] text-white ring-2 ring-[#2C4964]/30 ring-offset-2 shadow-[0_16px_35px_rgba(44,73,100,0.25)]'
                                 : 'border-slate-200 bg-white backdrop-blur-xl hover:bg-white/30 hover:backdrop-blur-2xl hover:border-white hover:shadow-[0_20px_45px_rgba(44,73,100,0.14)] shadow-[0_10px_30px_rgba(0,0,0,0.04)]'
@@ -107,7 +117,7 @@ function ServicePlanCard({ plan, showIcon = true, selected = false, disabled = f
 
             {/* Content Section */}
             <div className="flex flex-1 flex-col p-6 space-y-4 overflow-hidden">
-                {rawFeatures.map((feature, idx) => {
+                {visibleFeatures.map((feature, idx) => {
                     const colonIndex = feature.indexOf(':');
                     let titlePart = '';
                     let bodyPart = feature;
@@ -167,6 +177,21 @@ function ServicePlanCard({ plan, showIcon = true, selected = false, disabled = f
                         </div>
                     );
                 })}
+
+                {hasMoreFeatures && (
+                    <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            setExpanded(current => !current);
+                        }}
+                        className={`inline-flex items-center gap-1.5 self-start rounded-full border px-3.5 py-2 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${selected ? 'border-white/50 bg-white/10 text-white hover:bg-white/20 focus-visible:ring-white' : 'border-[#2C4964]/25 bg-white text-[#2C4964] shadow-sm hover:border-[#2C4964]/50 hover:bg-[#2C4964]/5 hover:shadow focus-visible:ring-[#2C4964]'}`}
+                    >
+                        {expanded ? <IconChevronUp size={16} aria-hidden="true" /> : <IconChevronDown size={16} aria-hidden="true" />}
+                        {expanded ? 'Show less' : 'Read more'}
+                    </button>
+                )}
             </div>
 
             {/* CTA Button Section */}

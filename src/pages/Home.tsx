@@ -1,5 +1,5 @@
 
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Property, ManagementPlan } from '../lib/types';
 import api from '../lib/supabaseClient';
 import { useEffect, useState } from 'react';
@@ -16,6 +16,7 @@ import TirunelveliPropertyLinks from '../components/TirunelveliPropertyLinks';
 
 function Home() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [recommendations, setRecommendations] = useState<Property[]>([]);
     const [loadingRecs, setLoadingRecs] = useState(true);
     const [latestProperties, setLatestProperties] = useState<Property[]>([]);
@@ -27,6 +28,16 @@ function Home() {
 
     const { currentCity, geolocationLoading, user } = useAuth();
     const { showErrorNotification, showSuccessNotification } = useNotification();
+
+    useEffect(() => {
+        if (location.hash !== '#our-services') return;
+
+        const frameId = window.requestAnimationFrame(() => {
+            document.getElementById('our-services')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        return () => window.cancelAnimationFrame(frameId);
+    }, [location.hash]);
 
     useEffect(() => {
         const fetchSettings = async () => {
@@ -425,7 +436,7 @@ function Home() {
                 </div>
 
 
-                <div className="bg-gradient-to-b from-gray-50 to-white py-16 md:py-24">
+                <div id="our-services" className="scroll-mt-24 bg-gradient-to-b from-gray-50 to-white py-16 md:py-24">
                     <div className="container mx-auto px-4">
                         <div className="mx-auto mb-12 max-w-3xl text-center">
                             <span className="inline-flex rounded-full bg-[#2C4964]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#2C4964]">Property services</span>
@@ -444,6 +455,7 @@ function Home() {
                                     <ServicePlanCard
                                         key={plan.plan_id}
                                         plan={plan}
+                                        compact
                                         onSelect={() => { const destination = `/submit-property?management_plan_id=${encodeURIComponent(plan.plan_id)}`; if (user) navigate(destination); else { sessionStorage.setItem('postLoginDestination', destination); navigate('/login', { state: { from: destination, loginRequired: true } }); } }}
                                     />
                                 ))}
