@@ -49,8 +49,7 @@ const renderNavLinks = (closeMobileMenu?: () => void) => {
                 { name: 'Land', path: '/catalogue?p_listing_types=RENTAL&p_property_types=LAND', icon: IconMapPin },
             ],
         },
-        { name: 'Visit Credits', path: '/plans#visit-credits' },
-        { name: 'Contact Credits', path: '/plans#contact-credits' },
+        { name: 'Products & Pricing', path: '/plans' },
     ];
 
     return navItems.map((item) => (

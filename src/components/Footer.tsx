@@ -112,7 +112,7 @@ const Footer = () => {
             <ul className="space-y-3 text-sm">
               <li><Link to="/" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">Home</Link></li>
               <li><Link to="/catalogue" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">Properties</Link></li>
-              <li><Link to="/plans" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">Visit Credits</Link></li>
+              <li><Link to="/plans" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">Products &amp; Pricing</Link></li>
               <li><Link to="/submit-property" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">Post Property</Link></li>
               <li><Link to="/about" className="hover:text-white hover:translate-x-1 transition-all inline-block duration-200">About Us</Link></li>
             </ul>

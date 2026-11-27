@@ -33,12 +33,17 @@ export default function HomeEnquiryModal({ user, onSuccess }: Props) {
 
     useEffect(() => {
         if (!user) return;
+
+        const promptShownKey = `veedu360_home_enquiry_shown:${user.id}`;
+        if (sessionStorage.getItem(promptShownKey) === 'true') return;
+
         setForm(current => ({
             ...current,
             customerName: String(user.user_metadata?.full_name || user.user_metadata?.name || ''),
             phone: user.phone || '',
             email: user.email || '',
         }));
+        sessionStorage.setItem(promptShownKey, 'true');
         setOpen(true);
     }, [user]);
 

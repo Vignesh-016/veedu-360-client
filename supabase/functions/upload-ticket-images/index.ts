@@ -1,11 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { v4 as uuidv4 } from 'npm:uuid';
 import { corsHeaders } from '../_shared/cors.ts';
 import { Database } from '../../../src/database.types.ts';
 import supabaseAdmin from "../_shared/supabaseAdmin.ts";
 
-// Ensure this bucket exists in your Supabase project
-const STORAGE_BUCKET_NAME = Deno.env.get('STORAGE_BUCKET');
+const STORAGE_BUCKET_NAME = Deno.env.get('STORAGE_BUCKET') || 'property-images';
 const MAX_FILE_SIZE_MB = 10;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 const ALLOWED_MIME_TYPES = [
@@ -68,11 +66,11 @@ Deno.serve(async (req) => {
         }
 
         // Collect image files
-        for (const [key, value] of formData.entries()) {
-            if (value instanceof File && key.startsWith('image_')) { // Assuming files are named like image_0, image_1
+        formData.forEach((value, key) => {
+            if (value instanceof File && key.startsWith('image_')) {
                 imageFiles.push(value);
             }
-        }
+        });
 
         if (imageFiles.length === 0) {
             console.error("No image files found in FormData (expected keys like 'image_0', 'image_1', etc.)");
@@ -118,7 +116,7 @@ Deno.serve(async (req) => {
                 return { success: false, fileName: file.name, error: 'Storage bucket not configured.', image_id: null, url: null };
             }
             const fileExt = file.name.split('.').pop()?.toLowerCase() || 'bin';
-            const uniqueFileName = `${uuidv4()}.${fileExt}`;
+            const uniqueFileName = `${crypto.randomUUID()}.${fileExt}`;
             const filePath = `tickets/${ticketId}/${uniqueFileName}`; // Structured path
 
             console.log(`Uploading ${file.name} to ${filePath}...`);
@@ -157,9 +155,11 @@ Deno.serve(async (req) => {
                 description: description, // Use the shared description for all images in the batch
             };
 
-            const { error: dbError } = await supabaseAdmin
+            const { data: insertedImage, error: dbError } = await supabaseAdmin
                 .from('ticket_images')
-                .insert(imageRecord);
+                .insert(imageRecord)
+                .select('image_id')
+                .single();
 
             if (dbError) {
                 console.error(`Database insert error for image ${file.name}:`, dbError);
@@ -167,15 +167,21 @@ Deno.serve(async (req) => {
                 try { await supabaseAdmin.storage.from(STORAGE_BUCKET_NAME).remove([filePath]); } catch (rmErr) { console.error(`Storage cleanup failed for ${filePath} after DB error:`, rmErr); }
                 return { success: false, fileName: file.name, error: `Database insert failed: ${dbError.message}` };
             }
+            if (!insertedImage?.image_id) {
+                console.error(`Database insert returned no image ID for ${file.name}`);
+                try { await supabaseAdmin.storage.from(STORAGE_BUCKET_NAME).remove([filePath]); } catch (rmErr) { console.error(`Storage cleanup failed for ${filePath} after missing image ID:`, rmErr); }
+                return { success: false, fileName: file.name, error: 'Image record was not created.' };
+            }
+
             console.log(`Database record created for ${file.name}`);
-            return { success: true, fileName: file.name, url: imageUrl };
+            return { success: true, fileName: file.name, url: imageUrl, image_id: insertedImage.image_id };
         });
 
         const results = await Promise.allSettled(uploadPromises);
 
         const successfulUploads = results
-            .filter((r): r is PromiseFulfilledResult<{ success: true; fileName: string; url: string }> => r.status === 'fulfilled' && r.value.success === true)
-            .map(r => ({ fileName: r.value.fileName, url: r.value.url }));
+            .filter((r): r is PromiseFulfilledResult<{ success: true; fileName: string; url: string; image_id: string }> => r.status === 'fulfilled' && r.value.success === true)
+            .map(r => ({ fileName: r.value.fileName, url: r.value.url, image_id: r.value.image_id }));
 
         const failedUploads = results
             .filter((r): r is PromiseFulfilledResult<{ success: false; fileName: string; error: string }> | PromiseRejectedResult => r.status === 'rejected' || (r.status === 'fulfilled' && r.value.success === false))
@@ -201,7 +207,7 @@ Deno.serve(async (req) => {
         if (failedUploads.length > 0) {
             return new Response(JSON.stringify({
                 message: `Partial success: ${successfulUploads.length} uploaded, ${failedUploads.length} failed.`,
-                successes: successfulUploads,
+                uploads: successfulUploads,
                 failures: failedUploads
             }), {
                 status: 207, // Multi-Status
